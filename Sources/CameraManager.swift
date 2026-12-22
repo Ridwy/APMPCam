@@ -13,10 +13,11 @@ final class CameraManager: NSObject, @unchecked Sendable {
     let captureSession = AVCaptureSession()
     private var assetWriter: AVAssetWriter?
     private var assetWriterInput: AVAssetWriterInput?
-    private var startTime: CMTime?
+    private var isSessionStarted = false
     private var currentIntrinsics: matrix_float3x3?
     private var currentImageSize: CGSize?
     private let videoQueue = DispatchQueue(label: "video.queue")
+    private let audioRecorder = AudioRecorder()
 
     override init() {
         super.init()
@@ -70,7 +71,9 @@ final class CameraManager: NSObject, @unchecked Sendable {
         } catch {
             print("Failed to setup camera: \(error)")
         }
-        
+
+        audioRecorder.configure(session: captureSession)
+
         captureSession.commitConfiguration()
     }
     
@@ -182,8 +185,11 @@ final class CameraManager: NSObject, @unchecked Sendable {
                 if let input = assetWriterInput, assetWriter?.canAdd(input) == true {
                     assetWriter?.add(input)
                 }
+                if let assetWriter {
+                    audioRecorder.addInputs(to: assetWriter)
+                }
 
-                startTime = nil
+                isSessionStarted = false
                 _isRecording = true
 
                 return true
@@ -203,19 +209,34 @@ final class CameraManager: NSObject, @unchecked Sendable {
         }
 
         guard let assetWriterInput = writerInput, let assetWriter = writer else { return false }
+        defer {
+            queue.sync {
+                self.assetWriter = nil
+                self.assetWriterInput = nil
+                self.isSessionStarted = false
+            }
+        }
+
+        // Not writing: stopped before the first video frame, or the writer failed.
+        guard assetWriter.status == .writing else {
+            print("Recording discarded: \(String(describing: assetWriter.error))")
+            audioRecorder.discard()
+            assetWriter.cancelWriting()
+            return false
+        }
+
+        await audioRecorder.finish()
 
         assetWriterInput.markAsFinished()
         let outputURL = assetWriter.outputURL
         await assetWriter.finishWriting()
 
-        PhotoLibraryUtility.saveVideoToPhotoLibrary(url: outputURL)
-
-        queue.sync {
-            self.assetWriter = nil
-            self.assetWriterInput = nil
-            self.startTime = nil
+        guard assetWriter.status == .completed else {
+            print("Failed to finish writing: \(String(describing: assetWriter.error))")
+            return false
         }
 
+        PhotoLibraryUtility.saveVideoToPhotoLibrary(url: outputURL)
         return true
     }
     
@@ -238,36 +259,18 @@ final class CameraManager: NSObject, @unchecked Sendable {
         queue.sync {
             guard _isRecording else { return }
 
-            if startTime == nil {
-                startTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            // Start the timeline at the first video frame's own timestamp,
+            // so audio and video buffers can be appended without retiming.
+            if !isSessionStarted {
+                let startTime = sampleBuffer.presentationTimeStamp
                 assetWriter?.startWriting()
-                assetWriter?.startSession(atSourceTime: CMTime.zero)
+                assetWriter?.startSession(atSourceTime: startTime)
+                audioRecorder.startAppending(at: startTime)
+                isSessionStarted = true
             }
 
             if assetWriterInput?.isReadyForMoreMediaData == true {
-                // Adjust timestamp to start from zero
-                let currentPTS = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-                let adjustedPTS = CMTimeSubtract(currentPTS, startTime!)
-
-                // Create adjusted sample buffer
-                var timingInfo = CMSampleTimingInfo(
-                    duration: CMSampleBufferGetDuration(sampleBuffer),
-                    presentationTimeStamp: adjustedPTS,
-                    decodeTimeStamp: CMTime.invalid
-                )
-
-                var adjustedSampleBuffer: CMSampleBuffer?
-                CMSampleBufferCreateCopyWithNewTiming(
-                    allocator: kCFAllocatorDefault,
-                    sampleBuffer: sampleBuffer,
-                    sampleTimingEntryCount: 1,
-                    sampleTimingArray: &timingInfo,
-                    sampleBufferOut: &adjustedSampleBuffer
-                )
-
-                if let adjustedBuffer = adjustedSampleBuffer {
-                    assetWriterInput?.append(adjustedBuffer)
-                }
+                assetWriterInput?.append(sampleBuffer)
             }
         }
     }

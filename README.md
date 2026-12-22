@@ -9,6 +9,7 @@ While iPhone's ultra-wide camera captures approximately 105° field of view (not
 - Xcode 26.0+
 - iOS/iPadOS 26.0+
 - Device with ultra-wide camera
+- For Spatial Audio: a device that supports first-order Ambisonics capture (other devices record the microphone as a single AAC track, usually mono)
 
 ## Installation
 
@@ -37,6 +38,18 @@ The app extracts camera intrinsic parameters from the CMSampleBuffer and embeds 
 
 Since geometric distortion correction is enabled, other lens parameters remain at their default values.
 
+### Spatial Audio
+
+`AudioRecorder` writes the microphone into the same `AVAssetWriter` as the video. On devices that support first-order Ambisonics (FOA) capture, the microphone input is switched to FOA mode and feeds two `AVCaptureAudioDataOutput`s, which produce three tracks:
+
+- a stereo AAC track (enabled),
+- a 4-channel FOA track encoded as APAC, grouped with the stereo track as alternates and naming it as its fallback,
+- a timed metadata track with the Audio Mix parameters produced by `AVCaptureSpatialAudioMetadataSampleGenerator` from the FOA buffers.
+
+On other devices the microphone is recorded as a single AAC track, which is usually mono.
+
+The writer session starts at the first video frame's presentation timestamp, so audio and video buffers are appended as they come from the capture session, without retiming.
+
 ## Contributing
 
 Contributions are welcome! Please feel free to submit issues or pull requests.
@@ -49,4 +62,4 @@ This app was created for research supporting @Ridwy's talk at iOSDC Japan 2025 a
 
 ## Note
 
-This is a proof-of-concept implementation focused on demonstrating APMP vexu box embedding. Audio recording is not included to keep the code simple and focused. Production use may require additional error handling and feature enhancements.
+This is a proof-of-concept implementation focused on demonstrating APMP vexu box embedding, now with spatial audio recorded alongside. Production use may require additional error handling and feature enhancements.
