@@ -3,6 +3,8 @@ import Observation
 @Observable
 final class CameraViewModel {
     private(set) var isRecording = false
+    /// True from stopping a recording until it is written and saved.
+    private(set) var isSaving = false
     let cameraManager = CameraManager()
 
     func startSession() {
@@ -20,11 +22,11 @@ final class CameraViewModel {
     }
 
     func stopRecording() {
+        isRecording = false
+        isSaving = true
         Task {
-            // The manager is no longer recording once this returns, even
-            // when the recording was discarded.
             _ = await cameraManager.stopRecording()
-            isRecording = false
+            isSaving = false
         }
     }
 }
