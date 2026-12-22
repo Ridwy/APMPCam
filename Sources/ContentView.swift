@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var viewModel = CameraViewModel()
+    @State private var viewModel = CameraViewModel()
 
     var body: some View {
         ZStack {

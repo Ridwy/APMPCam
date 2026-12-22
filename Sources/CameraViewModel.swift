@@ -1,8 +1,9 @@
-import SwiftUI
+import Observation
 
 @MainActor
-final class CameraViewModel: ObservableObject {
-    @Published var isRecording = false
+@Observable
+final class CameraViewModel {
+    private(set) var isRecording = false
     let cameraManager = CameraManager()
 
     func startSession() {
