@@ -15,7 +15,14 @@ targets:
       - Sources
     settings:
       base:
-        INFOPLIST_FILE: Sources/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_NSCameraUsageDescription: "This app needs camera access to record videos"
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "This app needs microphone access to record audio with videos"
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "This app needs photo library access to save videos"
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "This app needs permission to save videos to your photo library"
         PRODUCT_BUNDLE_IDENTIFIER: com.example.apmpcam
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: 6.0
@@ -25,15 +32,3 @@ targets:
           SWIFT_OPTIMIZATION_LEVEL: "-Onone"
         Release:
           SWIFT_OPTIMIZATION_LEVEL: "-O"
-    info:
-      path: Sources/Info.plist
-      properties:
-        UILaunchScreen: {}
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationLandscapeRight
-        UISupportedInterfaceOrientations~ipad:
-          - UIInterfaceOrientationLandscapeRight
-        NSCameraUsageDescription: "This app needs camera access to record videos"
-        NSMicrophoneUsageDescription: "This app needs microphone access to record audio with videos"
-        NSPhotoLibraryUsageDescription: "This app needs photo library access to save videos"
-        NSPhotoLibraryAddUsageDescription: "This app needs permission to save videos to your photo library"
