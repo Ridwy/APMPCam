@@ -9,7 +9,7 @@ While iPhone's ultra-wide camera captures approximately 105° field of view (not
 - Xcode 26.0+
 - iOS/iPadOS 26.0+
 - Device with ultra-wide camera
-- For Spatial Audio: a device that supports first-order Ambisonics capture (other devices record the microphone as a single AAC track, usually mono)
+- For Spatial Audio: a device that supports first-order Ambisonics capture (other devices record the microphone as a single AAC track)
 
 ## Installation
 
@@ -46,9 +46,7 @@ Since geometric distortion correction is enabled, other lens parameters remain a
 - a 4-channel FOA track encoded as APAC, grouped with the stereo track as alternates and naming it as its fallback,
 - a timed metadata track with the Audio Mix parameters produced by `AVCaptureSpatialAudioMetadataSampleGenerator` from the FOA buffers.
 
-On other devices the microphone is recorded as a single AAC track, which is usually mono.
-
-The writer session starts at the first video frame's presentation timestamp, so audio and video buffers are appended as they come from the capture session, without retiming.
+On other devices the microphone is recorded as a single AAC track.
 
 ## Contributing
 
