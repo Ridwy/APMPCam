@@ -15,20 +15,17 @@ final class CameraViewModel {
     }
 
     func startRecording() {
-        let success = cameraManager.startRecording()
-        if success {
+        if cameraManager.startRecording() {
             isRecording = true
         }
     }
 
     func stopRecording() {
-        Task { [cameraManager] in
-            let success = await cameraManager.stopRecording()
-            await MainActor.run {
-                if success {
-                    isRecording = false
-                }
-            }
+        Task {
+            // The manager is no longer recording once this returns, even
+            // when the recording was discarded.
+            _ = await cameraManager.stopRecording()
+            isRecording = false
         }
     }
 }
