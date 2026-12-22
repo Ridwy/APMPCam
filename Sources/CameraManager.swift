@@ -2,7 +2,10 @@ import AVFoundation
 import VideoToolbox
 import CoreMedia
 
-final class CameraManager: NSObject, @unchecked Sendable {
+/// Capture delegates are called synchronously on dispatch queues, so this
+/// class stays off the main actor and guards its state with a serial queue
+/// rather than an actor.
+nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     private let queue = DispatchQueue(label: "camera.manager.queue")
     private var _isRecording = false
     private var isRecording: Bool {
@@ -201,7 +204,9 @@ final class CameraManager: NSObject, @unchecked Sendable {
         }
     }
     
-    func stopRecording() async -> Bool {
+    /// Returns whether the recording was saved to the photo library.
+    /// `@concurrent` keeps the writer teardown off the caller's (main) actor.
+    @concurrent func stopRecording() async -> Bool {
         let (writerInput, writer) = queue.sync { () -> (AVAssetWriterInput?, AVAssetWriter?) in
             guard _isRecording else { return (nil, nil) }
             _isRecording = false
@@ -236,8 +241,7 @@ final class CameraManager: NSObject, @unchecked Sendable {
             return false
         }
 
-        PhotoLibraryUtility.saveVideoToPhotoLibrary(url: outputURL)
-        return true
+        return await PhotoLibraryUtility.saveVideo(at: outputURL)
     }
     
     func processSampleBuffer(_ sampleBuffer: CMSampleBuffer) {
@@ -277,7 +281,7 @@ final class CameraManager: NSObject, @unchecked Sendable {
 
 }
 
-extension CameraManager {
+nonisolated extension CameraManager {
     private func extractIntrinsics(from sampleBuffer: CMSampleBuffer) -> matrix_float3x3? {
         guard let cameraIntrinsicMatrix = CMGetAttachment(
             sampleBuffer,
@@ -313,7 +317,7 @@ extension CameraManager {
     }
 }
 
-extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
+nonisolated extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         processSampleBuffer(sampleBuffer)
     }

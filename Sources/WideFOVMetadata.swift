@@ -2,7 +2,7 @@ import AVFoundation
 import VideoToolbox
 import simd
 
-struct WideFOVMetadata {
+nonisolated struct WideFOVMetadata {
     
     // MARK: - Lens Collection from Intrinsic Matrix
     private static func createLensCollectionFromIntrinsicMatrix(_ intrinsicMatrix: matrix_float3x3, imageSize: CGSize) -> [[CFString: Any]] {

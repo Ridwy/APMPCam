@@ -1,8 +1,10 @@
-import SwiftUI
+import Observation
 
-@MainActor
-final class CameraViewModel: ObservableObject {
-    @Published var isRecording = false
+@Observable
+final class CameraViewModel {
+    private(set) var isRecording = false
+    /// True from stopping a recording until it is written and saved.
+    private(set) var isSaving = false
     let cameraManager = CameraManager()
 
     func startSession() {
@@ -14,20 +16,17 @@ final class CameraViewModel: ObservableObject {
     }
 
     func startRecording() {
-        let success = cameraManager.startRecording()
-        if success {
+        if cameraManager.startRecording() {
             isRecording = true
         }
     }
 
     func stopRecording() {
-        Task { [cameraManager] in
-            let success = await cameraManager.stopRecording()
-            await MainActor.run {
-                if success {
-                    isRecording = false
-                }
-            }
+        isRecording = false
+        isSaving = true
+        Task {
+            _ = await cameraManager.stopRecording()
+            isSaving = false
         }
     }
 }

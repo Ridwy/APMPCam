@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @StateObject private var viewModel = CameraViewModel()
+    @State private var viewModel = CameraViewModel()
 
     var body: some View {
         ZStack {
@@ -41,6 +41,8 @@ struct ContentView: View {
                                 .frame(width: 52, height: 52)
                         )
                     }
+                    .disabled(viewModel.isSaving)
+                    .opacity(viewModel.isSaving ? 0.4 : 1)
                     .padding(.bottom, 8)
                     .padding(.trailing, 8)
                 }
