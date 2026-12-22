@@ -201,6 +201,7 @@ final class CameraManager: NSObject, @unchecked Sendable {
         }
     }
     
+    /// Returns whether the recording was saved to the photo library.
     func stopRecording() async -> Bool {
         let (writerInput, writer) = queue.sync { () -> (AVAssetWriterInput?, AVAssetWriter?) in
             guard _isRecording else { return (nil, nil) }
@@ -236,8 +237,7 @@ final class CameraManager: NSObject, @unchecked Sendable {
             return false
         }
 
-        PhotoLibraryUtility.saveVideoToPhotoLibrary(url: outputURL)
-        return true
+        return await PhotoLibraryUtility.saveVideo(at: outputURL)
     }
     
     func processSampleBuffer(_ sampleBuffer: CMSampleBuffer) {
