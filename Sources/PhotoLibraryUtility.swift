@@ -1,6 +1,6 @@
 import Photos
 
-enum PhotoLibraryUtility {
+nonisolated enum PhotoLibraryUtility {
     /// Saves the movie at `url` to the photo library, then deletes the file.
     /// Returns whether the movie was saved.
     static func saveVideo(at url: URL) async -> Bool {

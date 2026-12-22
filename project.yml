@@ -26,6 +26,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.apmpcam
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: 6.0
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
         IPHONEOS_DEPLOYMENT_TARGET: "26.0"
       configs:
         Debug:

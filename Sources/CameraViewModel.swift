@@ -1,6 +1,5 @@
 import Observation
 
-@MainActor
 @Observable
 final class CameraViewModel {
     private(set) var isRecording = false

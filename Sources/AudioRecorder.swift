@@ -3,7 +3,9 @@ import AVFoundation
 /// Records the microphone into the same AVAssetWriter as the video:
 /// as Spatial Audio on devices that can capture first-order Ambisonics
 /// (FOA), as a plain AAC track on the others.
-final class AudioRecorder: NSObject, @unchecked Sendable {
+///
+/// Off the main actor for the same reason as `CameraManager`.
+nonisolated final class AudioRecorder: NSObject, @unchecked Sendable {
     private let queue = DispatchQueue(label: "audio.queue")
 
     private let stereoOutput = AVCaptureAudioDataOutput()
@@ -154,7 +156,7 @@ final class AudioRecorder: NSObject, @unchecked Sendable {
     }
 }
 
-extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
+nonisolated extension AudioRecorder: AVCaptureAudioDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let sessionStartTime,
               sampleBuffer.presentationTimeStamp >= sessionStartTime else { return }
