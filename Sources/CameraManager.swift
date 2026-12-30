@@ -17,8 +17,9 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     private var assetWriter: AVAssetWriter?
     private var assetWriterInput: AVAssetWriterInput?
     private var isSessionStarted = false
-    private var currentIntrinsics: matrix_float3x3?
-    private var currentImageSize: CGSize?
+    // Of the latest video frame, guarded by `queue`.
+    private var latestIntrinsics: matrix_float3x3?
+    private var latestImageSize: CGSize?
     private let videoQueue = DispatchQueue(label: "video.queue")
     private let audioRecorder = AudioRecorder()
 
@@ -165,7 +166,11 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     func startRecording() -> Bool {
         return queue.sync {
             guard !_isRecording else { return false }
-            guard let imageSize = currentImageSize, let intrinsics = currentIntrinsics else { return false }
+            guard let imageSize = latestImageSize, let intrinsics = latestIntrinsics else { return false }
+
+            // The metadata is fixed for the whole track once the writer is
+            // configured, so it describes the camera as of right now.
+            logIntrinsics(intrinsics, imageSize: imageSize)
 
             let documentsPath = NSTemporaryDirectory()
             let outputPath = (documentsPath as NSString).appendingPathComponent("video_\(Int(Date().timeIntervalSince1970)).mov")
@@ -245,19 +250,18 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     }
     
     func processSampleBuffer(_ sampleBuffer: CMSampleBuffer) {
-        // Cache intrinsics for future recording sessions
-        if currentIntrinsics == nil,
-           let intrinsics = extractIntrinsics(from: sampleBuffer),
+        // Keep the latest intrinsics for the start of the next recording;
+        // they can change from frame to frame, e.g. with focus.
+        if let intrinsics = extractIntrinsics(from: sampleBuffer),
            let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) {
             let imageSize = CGSize(
                 width: CVPixelBufferGetWidth(imageBuffer),
                 height: CVPixelBufferGetHeight(imageBuffer)
             )
             queue.sync {
-                currentIntrinsics = intrinsics
-                currentImageSize = imageSize
+                latestIntrinsics = intrinsics
+                latestImageSize = imageSize
             }
-            logIntrinsics(intrinsics, imageSize: imageSize)
         }
 
         queue.sync {

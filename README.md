@@ -31,7 +31,7 @@ open APMPCam.xcodeproj
 
 ### APMP Wide FOV Metadata
 
-The app extracts camera intrinsic parameters from the CMSampleBuffer and embeds them as Video Toolbox compression properties:
+When a recording starts, the app takes the camera intrinsic parameters from the latest CMSampleBuffer and embeds them as Video Toolbox compression properties:
 
 - **Intrinsic Matrix (K-matrix)**: Contains focal length (fx, fy) and principal point (cx, cy)
 - **Horizontal FOV**: Calculated from intrinsic matrix and image dimensions
