@@ -171,8 +171,8 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
             guard !_isRecording else { return false }
             guard let imageSize = latestImageSize, let intrinsics = latestIntrinsics else { return false }
 
-            // The metadata is fixed for the whole track once the writer is
-            // configured, so it describes the camera as of right now.
+            // The track has a single set of lens parameters, so use the
+            // values at the start of the recording.
             let orientation = cameraOrientation.current
             logIntrinsics(intrinsics, imageSize: imageSize)
             logOrientation(orientation)

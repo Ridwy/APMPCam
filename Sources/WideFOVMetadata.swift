@@ -38,8 +38,8 @@ nonisolated struct WideFOVMetadata {
 
             // uqua: Extrinsic parameter rotation. Only ix, iy, iz are stored,
             // so use the representation whose implicit real part is positive.
-            let q = cameraToWorld.real < 0 ? -cameraToWorld.vector : cameraToWorld.vector
-            lensConfig[kVTCompressionPropertyCameraCalibrationKey_ExtrinsicOrientationQuaternion] = [q.x, q.y, q.z]
+            let q = cameraToWorld.real < 0 ? -cameraToWorld : cameraToWorld
+            lensConfig[kVTCompressionPropertyCameraCalibrationKey_ExtrinsicOrientationQuaternion] = [q.imag.x, q.imag.y, q.imag.z]
         }
 
         /*

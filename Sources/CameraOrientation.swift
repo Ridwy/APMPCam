@@ -5,7 +5,7 @@ import simd
 ///
 /// Motion updates run alongside the capture session, so that the tilt at
 /// the moment a recording starts can be read without waiting for a sample.
-nonisolated final class CameraOrientation: @unchecked Sendable {
+nonisolated final class CameraOrientation {
     private let motionManager = CMMotionManager()
 
     func startUpdates() {
@@ -36,13 +36,15 @@ nonisolated final class CameraOrientation: @unchecked Sendable {
     static func cameraToWorld(deviceGravity gravity: SIMD3<Float>) -> simd_quatf {
         // Device axes are defined in portrait (+X right, +Y top, +Z out of
         // the screen). The unrotated back camera image is in landscape with
-        // the top of the device on its left. In APMP camera coordinates
-        // (+X right, +Y up, +Z toward the viewer) the world's up vector is:
-        let up = -SIMD3(-gravity.y, gravity.x, gravity.z)
+        // the top of the device on its left, and APMP camera coordinates are
+        // +X right, +Y up, +Z toward the viewer.
+        let gravityInCamera = SIMD3(-gravity.y, gravity.x, gravity.z)
+        let up = -gravityInCamera
 
         let horizontal = simd_length(SIMD2(up.x, up.y))
         let pitch = atan2(-up.z, horizontal)
-        // Roll is undefined when the camera points straight up or down.
+        // Near straight up or down (within about 6°), a slight hand movement
+        // changes the roll a lot, so treat it as zero.
         let roll = horizontal > 0.1 ? atan2(up.x, up.y) : 0
 
         return simd_quatf(angle: pitch, axis: [1, 0, 0]) * simd_quatf(angle: roll, axis: [0, 0, 1])
