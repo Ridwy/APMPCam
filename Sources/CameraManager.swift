@@ -7,11 +7,7 @@ import CoreMedia
 /// rather than an actor.
 nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     private let queue = DispatchQueue(label: "camera.manager.queue")
-    private var _isRecording = false
-    private var isRecording: Bool {
-        get { queue.sync { _isRecording } }
-        set { queue.sync { _isRecording = newValue } }
-    }
+    private var isRecording = false
 
     let captureSession = AVCaptureSession()
     private var assetWriter: AVAssetWriter?
@@ -99,7 +95,7 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
 
         // Prefer 420v format if available
         let _420vFormats = finalFormats.filter {
-            CMFormatDescriptionGetMediaSubType($0.formatDescription) == 875704438
+            CMFormatDescriptionGetMediaSubType($0.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         }
 
         if !_420vFormats.isEmpty {
@@ -168,7 +164,7 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
 
     func startRecording() -> Bool {
         return queue.sync {
-            guard !_isRecording else { return false }
+            guard !isRecording else { return false }
             guard let imageSize = latestImageSize, let intrinsics = latestIntrinsics else { return false }
 
             // The track has a single set of lens parameters, so use the
@@ -177,9 +173,8 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
             logIntrinsics(intrinsics, imageSize: imageSize)
             logOrientation(orientation)
 
-            let documentsPath = NSTemporaryDirectory()
-            let outputPath = (documentsPath as NSString).appendingPathComponent("video_\(Int(Date().timeIntervalSince1970)).mov")
-            let outputURL = URL(fileURLWithPath: outputPath)
+            let outputURL = URL.temporaryDirectory
+                .appending(path: "video_\(Int(Date().timeIntervalSince1970)).mov")
 
             do {
                 assetWriter = try AVAssetWriter(outputURL: outputURL, fileType: .mov)
@@ -207,7 +202,7 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
                 }
 
                 isSessionStarted = false
-                _isRecording = true
+                isRecording = true
 
                 return true
 
@@ -222,8 +217,8 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     /// `@concurrent` keeps the writer teardown off the caller's (main) actor.
     @concurrent func stopRecording() async -> Bool {
         let (writerInput, writer) = queue.sync { () -> (AVAssetWriterInput?, AVAssetWriter?) in
-            guard _isRecording else { return (nil, nil) }
-            _isRecording = false
+            guard isRecording else { return (nil, nil) }
+            isRecording = false
             return (assetWriterInput, assetWriter)
         }
 
@@ -274,7 +269,7 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
         }
 
         queue.sync {
-            guard _isRecording else { return }
+            guard isRecording else { return }
 
             // Start the timeline at the first video frame's own timestamp,
             // so audio and video buffers can be appended without retiming.
