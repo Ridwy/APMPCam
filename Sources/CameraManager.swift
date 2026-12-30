@@ -17,10 +17,12 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     private var assetWriter: AVAssetWriter?
     private var assetWriterInput: AVAssetWriterInput?
     private var isSessionStarted = false
-    private var currentIntrinsics: matrix_float3x3?
-    private var currentImageSize: CGSize?
+    // Of the latest video frame, guarded by `queue`.
+    private var latestIntrinsics: matrix_float3x3?
+    private var latestImageSize: CGSize?
     private let videoQueue = DispatchQueue(label: "video.queue")
     private let audioRecorder = AudioRecorder()
+    private let cameraOrientation = CameraOrientation()
 
     override init() {
         super.init()
@@ -145,6 +147,7 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     }
     
     func startSession() {
+        cameraOrientation.startUpdates()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             if !self.captureSession.isRunning {
@@ -154,6 +157,7 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     }
 
     func stopSession() {
+        cameraOrientation.stopUpdates()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             if self.captureSession.isRunning {
@@ -165,7 +169,13 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     func startRecording() -> Bool {
         return queue.sync {
             guard !_isRecording else { return false }
-            guard let imageSize = currentImageSize, let intrinsics = currentIntrinsics else { return false }
+            guard let imageSize = latestImageSize, let intrinsics = latestIntrinsics else { return false }
+
+            // The track has a single set of lens parameters, so use the
+            // values at the start of the recording.
+            let orientation = cameraOrientation.current
+            logIntrinsics(intrinsics, imageSize: imageSize)
+            logOrientation(orientation)
 
             let documentsPath = NSTemporaryDirectory()
             let outputPath = (documentsPath as NSString).appendingPathComponent("video_\(Int(Date().timeIntervalSince1970)).mov")
@@ -174,7 +184,11 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
             do {
                 assetWriter = try AVAssetWriter(outputURL: outputURL, fileType: .mov)
 
-                let compressionProperties = WideFOVMetadata.createCompressionPropertiesFromIntrinsicMatrix(intrinsics, imageSize: imageSize)
+                let compressionProperties = WideFOVMetadata.createCompressionProperties(
+                    intrinsicMatrix: intrinsics,
+                    imageSize: imageSize,
+                    cameraToWorld: orientation
+                )
                 let videoSettings: [String: Any] = [
                     AVVideoCodecKey: AVVideoCodecType.hevc,
                     AVVideoWidthKey: Int(imageSize.width),
@@ -245,19 +259,18 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     }
     
     func processSampleBuffer(_ sampleBuffer: CMSampleBuffer) {
-        // Cache intrinsics for future recording sessions
-        if currentIntrinsics == nil,
-           let intrinsics = extractIntrinsics(from: sampleBuffer),
+        // Keep the latest intrinsics for the start of the next recording;
+        // they can change from frame to frame, e.g. with focus.
+        if let intrinsics = extractIntrinsics(from: sampleBuffer),
            let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) {
             let imageSize = CGSize(
                 width: CVPixelBufferGetWidth(imageBuffer),
                 height: CVPixelBufferGetHeight(imageBuffer)
             )
             queue.sync {
-                currentIntrinsics = intrinsics
-                currentImageSize = imageSize
+                latestIntrinsics = intrinsics
+                latestImageSize = imageSize
             }
-            logIntrinsics(intrinsics, imageSize: imageSize)
         }
 
         queue.sync {
@@ -314,6 +327,14 @@ nonisolated extension CameraManager {
         print("  Horizontal: \(horizontalFOV)°")
         print("  Vertical: \(verticalFOV)°")
         print("========================")
+    }
+
+    private func logOrientation(_ cameraToWorld: simd_quatf?) {
+        guard let q = cameraToWorld else {
+            print("Camera orientation: unknown, not leveled")
+            return
+        }
+        print("Camera orientation (ix, iy, iz): \(q.imag.x), \(q.imag.y), \(q.imag.z)")
     }
 }
 
