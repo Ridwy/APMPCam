@@ -22,6 +22,7 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     private var latestImageSize: CGSize?
     private let videoQueue = DispatchQueue(label: "video.queue")
     private let audioRecorder = AudioRecorder()
+    private let cameraOrientation = CameraOrientation()
 
     override init() {
         super.init()
@@ -146,6 +147,7 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     }
     
     func startSession() {
+        cameraOrientation.startUpdates()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             if !self.captureSession.isRunning {
@@ -155,6 +157,7 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
     }
 
     func stopSession() {
+        cameraOrientation.stopUpdates()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             if self.captureSession.isRunning {
@@ -170,7 +173,9 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
 
             // The metadata is fixed for the whole track once the writer is
             // configured, so it describes the camera as of right now.
+            let orientation = cameraOrientation.current
             logIntrinsics(intrinsics, imageSize: imageSize)
+            logOrientation(orientation)
 
             let documentsPath = NSTemporaryDirectory()
             let outputPath = (documentsPath as NSString).appendingPathComponent("video_\(Int(Date().timeIntervalSince1970)).mov")
@@ -179,7 +184,11 @@ nonisolated final class CameraManager: NSObject, @unchecked Sendable {
             do {
                 assetWriter = try AVAssetWriter(outputURL: outputURL, fileType: .mov)
 
-                let compressionProperties = WideFOVMetadata.createCompressionPropertiesFromIntrinsicMatrix(intrinsics, imageSize: imageSize)
+                let compressionProperties = WideFOVMetadata.createCompressionProperties(
+                    intrinsicMatrix: intrinsics,
+                    imageSize: imageSize,
+                    cameraToWorld: orientation
+                )
                 let videoSettings: [String: Any] = [
                     AVVideoCodecKey: AVVideoCodecType.hevc,
                     AVVideoWidthKey: Int(imageSize.width),
@@ -318,6 +327,14 @@ nonisolated extension CameraManager {
         print("  Horizontal: \(horizontalFOV)°")
         print("  Vertical: \(verticalFOV)°")
         print("========================")
+    }
+
+    private func logOrientation(_ cameraToWorld: simd_quatf?) {
+        guard let q = cameraToWorld else {
+            print("Camera orientation: unknown, not leveled")
+            return
+        }
+        print("Camera orientation (ix, iy, iz): \(q.imag.x), \(q.imag.y), \(q.imag.z)")
     }
 }
 

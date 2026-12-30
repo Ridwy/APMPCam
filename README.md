@@ -31,10 +31,13 @@ open APMPCam.xcodeproj
 
 ### APMP Wide FOV Metadata
 
-When a recording starts, the app takes the camera intrinsic parameters from the latest CMSampleBuffer and embeds them as Video Toolbox compression properties:
+When a recording starts, the app takes the camera intrinsic parameters from the latest CMSampleBuffer and the camera's tilt from Core Motion, and embeds them as Video Toolbox compression properties:
 
 - **Intrinsic Matrix (K-matrix)**: Contains focal length (fx, fy) and principal point (cx, cy)
 - **Horizontal FOV**: Calculated from intrinsic matrix and image dimensions
+- **Extrinsic orientation**: Pitch and roll of the camera relative to gravity, so that the horizon is level in projected playback
+
+The orientation is fixed for the whole video. If the device is tilted differently during the recording, playback does not follow.
 
 Since geometric distortion correction is enabled, other lens parameters remain at their default values.
 

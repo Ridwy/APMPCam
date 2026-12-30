@@ -4,8 +4,8 @@ import simd
 
 nonisolated struct WideFOVMetadata {
     
-    // MARK: - Lens Collection from Intrinsic Matrix
-    private static func createLensCollectionFromIntrinsicMatrix(_ intrinsicMatrix: matrix_float3x3, imageSize: CGSize) -> [[CFString: Any]] {
+    // MARK: - Lens Collection
+    private static func createLensCollection(intrinsicMatrix: matrix_float3x3, imageSize: CGSize, cameraToWorld: simd_quatf?) -> [[CFString: Any]] {
         var lensCollection: [[CFString: Any]] = []
         
         // lnhd Wide FOV lens configuration
@@ -31,6 +31,17 @@ nonisolated struct WideFOVMetadata {
         // ξ parameter
         lensConfig[kVTCompressionPropertyCameraCalibrationKey_IntrinsicMatrixProjectionOffset] = 0  // Pinhole
         
+        if let cameraToWorld {
+            // corg: Extrinsic parameter origin. Required with uqua, even for
+            // a mono lens: otherwise the encoder silently drops all APMP metadata.
+            lensConfig[kVTCompressionPropertyCameraCalibrationKey_ExtrinsicOriginSource] = kVTCameraCalibrationExtrinsicOriginSource_StereoCameraSystemBaseline
+
+            // uqua: Extrinsic parameter rotation. Only ix, iy, iz are stored,
+            // so use the representation whose implicit real part is positive.
+            let q = cameraToWorld.real < 0 ? -cameraToWorld.vector : cameraToWorld.vector
+            lensConfig[kVTCompressionPropertyCameraCalibrationKey_ExtrinsicOrientationQuaternion] = [q.x, q.y, q.z]
+        }
+
         /*
         // ldst (Optional): Brown-Conrady distortion model k1, k2, p1, p2
         let defaultDistortions: [Float] = [0.0, 0.0, 0.0, 0.0] // No distortion
@@ -44,13 +55,6 @@ nonisolated struct WideFOVMetadata {
         let defaultPolynomialY = [0.0, 1.0, 0.0]
         lensConfig[kVTCompressionPropertyCameraCalibrationKey_LensFrameAdjustmentsPolynomialX] = defaultPolynomialX
         lensConfig[kVTCompressionPropertyCameraCalibrationKey_LensFrameAdjustmentsPolynomialY] = defaultPolynomialY
-        
-        // corg: Extrinsic parameter origin
-        lensConfig[kVTCompressionPropertyCameraCalibrationKey_ExtrinsicOriginSource] = kVTCameraCalibrationExtrinsicOriginSource_StereoCameraSystemBaseline
-        
-        // uqua: Extrinsic parameter rotation
-        let defaultQuaternion = [0.0, 0.0, 0.0] // ix, iy, iz (implicit w=1)
-        lensConfig[kVTCompressionPropertyCameraCalibrationKey_ExtrinsicOrientationQuaternion] = defaultQuaternion
         */
         lensCollection.append(lensConfig)
         
@@ -67,8 +71,10 @@ nonisolated struct WideFOVMetadata {
         return fovMillidegrees
     }
     
-    // MARK: - Compression Properties from Intrinsic Matrix
-    static func createCompressionPropertiesFromIntrinsicMatrix(_ intrinsicMatrix: matrix_float3x3, imageSize: CGSize) -> [CFString: Any] {
+    // MARK: - Compression Properties
+    /// - Parameter cameraToWorld: The camera's rotation relative to the
+    ///   horizon, or nil to leave the extrinsic parameters out.
+    static func createCompressionProperties(intrinsicMatrix: matrix_float3x3, imageSize: CGSize, cameraToWorld: simd_quatf?) -> [CFString: Any] {
         var compressionProperties: [CFString: Any] = [
             kVTCompressionPropertyKey_ProjectionKind: kVTProjectionKind_ParametricImmersive
         ]
@@ -83,7 +89,11 @@ nonisolated struct WideFOVMetadata {
         let fovDegrees = Float(horizontalFOVMillidegrees) / 1000.0
         print("Calculated horizontal FOV: \(fovDegrees)° (\(horizontalFOVMillidegrees) millidegrees)")
         
-        let lensCollection = createLensCollectionFromIntrinsicMatrix(intrinsicMatrix, imageSize: imageSize)
+        let lensCollection = createLensCollection(
+            intrinsicMatrix: intrinsicMatrix,
+            imageSize: imageSize,
+            cameraToWorld: cameraToWorld
+        )
         compressionProperties[kVTCompressionPropertyKey_CameraCalibrationDataLensCollection] = lensCollection
         
         return compressionProperties
